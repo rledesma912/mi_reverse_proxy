@@ -2,7 +2,7 @@ services:
   reverse-proxy:
     image: nginx:1.26-alpine
     container_name: mi_reverse_proxy
-    restart: unless-stopped
+    restart: always
     ports:
       - "80:80"   # Puerto estándar para HTTP
       - "443:443" # Puerto estándar para HTTPS

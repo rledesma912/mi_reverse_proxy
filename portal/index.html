@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PC del comedor — proyectos</title>
+<style>
+  /* Portal de la red de casa: http://192.168.0.65 (nginx default_server).
+     Para agregar un proyecto: sumarlo a PROYECTOS (abajo) y recargar la página;
+     no hace falta reiniciar nginx. Sin fuentes ni scripts externos: anda sin internet. */
+  :root {
+    --papel: #eef1ef;
+    --tinta: #1b1f23;
+    --pizarra: #56616b;
+    --linea: #cfd6d3;
+    --tarjeta: #ffffff;
+    --vivo: #2e7d4f;
+    --caido: #b3412e;
+    --foco: #0f6e7a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--papel); color: var(--tinta);
+    font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .wrap { max-width: 64rem; margin: 0 auto; padding: clamp(1.25rem, 4vw, 3rem) 1rem 3rem; }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem 1.5rem; }
+  h1 { margin: 0; font-size: clamp(1.6rem, 4vw, 2.3rem); letter-spacing: -.02em; }
+  .ip { color: var(--pizarra); font-variant-numeric: tabular-nums; }
+  h2 { margin: 2.25rem 0 .75rem; font-size: 1rem; color: var(--pizarra); font-weight: 600; }
+  .grid { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); list-style: none; margin: 0; padding: 0; }
+  .card {
+    display: grid; grid-template-columns: 1fr auto; gap: .15rem .75rem; height: 100%;
+    padding: .9rem 1rem; background: var(--tarjeta); border: 1px solid var(--linea);
+    border-radius: .6rem; color: inherit; text-decoration: none;
+  }
+  a.card:hover { border-color: var(--tinta); }
+  a.card:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
+  .nombre { font-weight: 650; font-size: 1.05rem; }
+  /* El puerto es lo que distingue a cada proyecto en la IP: va grande. */
+  .puerto { grid-row: span 2; align-self: center; font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--pizarra); }
+  .desc { color: var(--pizarra); font-size: .9rem; }
+  .estado { grid-column: 1 / -1; display: flex; align-items: center; gap: .4rem; margin-top: .4rem; font-size: .8rem; color: var(--pizarra); }
+  .punto { width: .6rem; height: .6rem; border-radius: 50%; border: 2px solid var(--pizarra); }
+  [data-estado="vivo"] .punto { background: var(--vivo); border-color: var(--vivo); }
+  [data-estado="caido"] .punto { background: transparent; border-color: var(--caido); }
+  .local { background: transparent; border-style: dashed; }
+  footer { margin-top: 2.5rem; color: var(--pizarra); font-size: .85rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>PC del comedor</h1>
+    <span class="ip">192.168.0.65</span>
+  </header>
+  <main id="secciones"></main>
+  <footer>Desde cualquier PC o celular conectado al WiFi de casa. El punto verde indica que el proyecto está prendido.</footer>
+</div>
+<script>
+  // Lista de proyectos. `puerto` null = solo accesible desde esta PC.
+  // `ruta` (opcional) = página dentro de ese puerto, ej. la documentación de una API.
+  const PROYECTOS = [
+    {seccion: 'Proyectos', nombre: 'Storymaker', desc: 'Narrative Forge, producción', puerto: 3000},
+    {seccion: 'Proyectos', nombre: 'Storymaker dev', desc: 'Narrative Forge, desarrollo', puerto: 3040},
+    {seccion: 'Proyectos', nombre: 'Zainer test', desc: 'Catálogo de remeras, versión de prueba', puerto: 3200},
+    {seccion: 'Proyectos', nombre: 'Cellwar', desc: 'Juego', puerto: 3010},
+    {seccion: 'Proyectos', nombre: 'Audiogen', desc: 'Voces propias para los cuentos, producción', puerto: 8020, ruta: '/voces/'},
+    {seccion: 'Proyectos', nombre: 'Audiogen dev', desc: 'Voces propias para los cuentos, desarrollo', puerto: 8050, ruta: '/voces/'},
+    {seccion: 'Herramientas', nombre: 'Cellwar API', desc: 'Documentación de la API (Swagger)', puerto: 8001, ruta: '/docs'},
+    {seccion: 'Herramientas', nombre: 'Audiogen API', desc: 'Documentación de la API (Swagger), producción', puerto: 8020, ruta: '/api/v1/docs'},
+    {seccion: 'Herramientas', nombre: 'Audiogen API dev', desc: 'Documentación de la API (Swagger), desarrollo', puerto: 8050, ruta: '/api/v1/docs'},
+    {seccion: 'Herramientas', nombre: 'ComfyUI', desc: 'Generación de imágenes', puerto: 8188},
+    {seccion: 'Herramientas', nombre: 'n8n', desc: 'Automatizaciones', puerto: 5678},
+    {seccion: 'Herramientas', nombre: 'Portainer', desc: 'Contenedores Docker', puerto: 9000},
+    {seccion: 'Herramientas', nombre: 'Ollama', desc: 'Modelos de lenguaje (API)', puerto: 11434},
+    {seccion: 'Herramientas', nombre: 'FreeLLMAPI', desc: 'Solo desde la PC del comedor: http://freellmapi.test', puerto: null},
+  ]
+
+  const host = location.hostname || '192.168.0.65'
+  const main = document.getElementById('secciones')
+  const secciones = [...new Set(PROYECTOS.map((p) => p.seccion))]
+
+  for (const seccion of secciones) {
+    const titulo = document.createElement('h2')
+    titulo.textContent = seccion
+    const lista = document.createElement('ul')
+    lista.className = 'grid'
+    for (const p of PROYECTOS.filter((x) => x.seccion === seccion)) {
+      const li = document.createElement('li')
+      const card = document.createElement(p.puerto ? 'a' : 'div')
+      card.className = p.puerto ? 'card' : 'card local'
+      if (p.puerto) card.href = `http://${host}:${p.puerto}${p.ruta ?? '/'}`
+      card.innerHTML = `
+        <span class="nombre"></span>
+        <span class="puerto"></span>
+        <span class="desc"></span>
+        <span class="estado"><span class="punto" aria-hidden="true"></span><span class="txt"></span></span>`
+      card.querySelector('.nombre').textContent = p.nombre
+      card.querySelector('.puerto').textContent = p.puerto ? `:${p.puerto}` : ''
+      card.querySelector('.desc').textContent = p.desc
+      card.querySelector('.txt').textContent = p.puerto ? 'Revisando…' : 'Solo en esta PC'
+      li.append(card)
+      lista.append(li)
+      if (p.puerto) revisar(card, p.puerto)
+    }
+    main.append(titulo, lista)
+  }
+
+  // Prendido = el proyecto contesta algo. Se pregunta a /estado/PUERTO (nginx,
+  // mismo origen): 502/504 significa que nginx no pudo llegar al proyecto.
+  async function revisar(card, puerto) {
+    const txt = card.querySelector('.txt')
+    let vivo = false
+    try {
+      const r = await fetch(`/estado/${puerto}`, {cache: 'no-store', signal: AbortSignal.timeout(6000)})
+      vivo = r.status !== 502 && r.status !== 504
+    } catch {}
+    card.dataset.estado = vivo ? 'vivo' : 'caido'
+    txt.textContent = vivo ? 'Prendido' : 'Apagado o no responde'
+  }
+</script>
+</body>
+</html>

@@ -9,6 +9,8 @@ services:
     volumes:
       # Monta la configuración de Nginx
       - ./nginx_config:/etc/nginx/conf.d:ro
+      # Portal de la casa (default_server, http://192.168.0.65)
+      - ./portal:/usr/share/nginx/portal:ro
       # Monta los certificados SSL
       - ${CERTS_DIR}:/etc/nginx/certs:ro
     # 'host.docker.internal' requiere esta configuración para ser accesible

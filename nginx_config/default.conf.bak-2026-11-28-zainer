@@ -1,0 +1,476 @@
+# Servidor HTTP para el proyecto "my_n8n"
+server {
+    listen 80;
+    server_name n8n.test;
+
+    location / {
+        proxy_pass http://host.docker.internal:5678;
+        proxy_http_version 1.1;
+
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto http;
+    }
+}
+
+# Servidor HTTP para el proyecto "cellwar"
+server {
+    listen 80;
+    server_name cellwar.test;
+
+    location / {
+        proxy_pass http://host.docker.internal:3010;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto http;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        # Timeout extendido para operaciones largas como la indexación RAG (~70-90s)
+        proxy_connect_timeout 10s;
+        proxy_send_timeout    300s;
+        proxy_read_timeout    300s;
+    }
+}
+
+# Servidor HTTP para el proyecto "cellwar-api" (Swagger / RAG API)
+server {
+    listen 80;
+    server_name cellwar-api.test;
+
+    location / {
+        proxy_pass http://host.docker.internal:8001;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto http;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        # Timeout extendido para operaciones largas como la indexación RAG (~70-90s)
+        proxy_connect_timeout 10s;
+        proxy_send_timeout    300s;
+        proxy_read_timeout    300s;
+    }
+}
+
+# Servidor HTTP para el proyecto "cellwar-graph" (Kuzu Explorer)
+server {
+    listen 80;
+    server_name cellwar-graph.test;
+
+    location / {
+        proxy_pass http://host.docker.internal:8002;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto http;
+    }
+}
+
+# Servidor HTTP para el proyecto "Ollama"
+server {
+    listen 80;
+    server_name ollama.test;
+
+    location / {
+        proxy_pass http://host.docker.internal:11434;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto http;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+}
+
+# Servidor HTTP para el proyecto "Narrative Forge" — PRODUCCIÓN (storymaker.prd)
+# default_server: la familia entra desde la LAN con http://192.168.0.65 (sin
+# tocar hosts ni DNS en sus equipos). El SSE (/api/v1/events) ya viene con
+# X-Accel-Buffering: no; el heartbeat de 15 s queda bajo proxy_read_timeout.
+# Spec-540: hasta 2026-09-27 este dominio era storymaker.test (hoy es dev).
+server {
+    listen 80 default_server;
+    server_name storymaker.prd;
+
+    location / {
+        proxy_pass http://host.docker.internal:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto http;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+}
+
+# Servidor HTTP para el proyecto "Narrative Forge" — DEV (Spec-540)
+# Contenedores narrative-dev (código montado del directorio de trabajo) en :3040.
+# NO es default_server: la IP sigue yendo a prod.
+server {
+    listen 80;
+    server_name storymaker.test;
+
+    location / {
+        proxy_pass http://host.docker.internal:3040;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto http;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+}
+
+# Servidor HTTP para Portainer
+server {
+    listen 80;
+    server_name portainer.test;
+
+    location / {
+        proxy_pass http://host.docker.internal:9000;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto http;
+    }
+}
+
+# Servidor HTTPS para el proyecto "my_n8n"
+server {
+    listen 443 ssl http2;
+    server_name n8n.test;
+
+    ssl_certificate     /etc/nginx/certs/n8n.test.pem;
+    ssl_certificate_key /etc/nginx/certs/n8n.test-key.pem;
+
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+
+    location / {
+        proxy_pass http://host.docker.internal:5678;
+        proxy_http_version 1.1;
+
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+}
+
+# Servidor HTTPS para el proyecto "cellwar"
+server {
+    listen 443 ssl http2;
+    server_name cellwar.test;
+
+    ssl_certificate     /etc/nginx/certs/cellwar.test.pem;
+    ssl_certificate_key /etc/nginx/certs/cellwar.test-key.pem;
+
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    location / {
+        proxy_pass http://host.docker.internal:3010;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        # Timeout extendido para operaciones largas como la indexación RAG (~70-90s)
+        proxy_connect_timeout 10s;
+        proxy_send_timeout    300s;
+        proxy_read_timeout    300s;
+    }
+}
+
+# Servidor HTTPS para el proyecto "cellwar-api" (Swagger / RAG API)
+server {
+    listen 443 ssl http2;
+    server_name cellwar-api.test;
+
+    ssl_certificate     /etc/nginx/certs/cellwar-api.test.pem;
+    ssl_certificate_key /etc/nginx/certs/cellwar-api.test-key.pem;
+
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    location / {
+        proxy_pass http://host.docker.internal:8001;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        # Timeout extendido para operaciones largas como la indexación RAG (~70-90s)
+        proxy_connect_timeout 10s;
+        proxy_send_timeout    300s;
+        proxy_read_timeout    300s;
+    }
+}
+
+# Servidor HTTPS para el proyecto "cellwar-graph" (Kuzu Explorer)
+server {
+    listen 443 ssl http2;
+    server_name cellwar-graph.test;
+
+    ssl_certificate     /etc/nginx/certs/cellwar-graph.test.pem;
+    ssl_certificate_key /etc/nginx/certs/cellwar-graph.test-key.pem;
+
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    location / {
+        proxy_pass http://host.docker.internal:8002;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+}
+
+# Servidor HTTPS para el proyecto "Ollama"
+server {
+    listen 443 ssl http2;
+    server_name ollama.test;
+
+    ssl_certificate     /etc/nginx/certs/ollama.test.pem;
+    ssl_certificate_key /etc/nginx/certs/ollama.test-key.pem;
+
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    location / {
+        proxy_pass http://host.docker.internal:11434;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+}
+
+# Servidor HTTPS para el proyecto "Narrative Forge" — PRODUCCIÓN (Spec-540)
+server {
+    listen 443 ssl http2;
+    server_name storymaker.prd;
+
+    ssl_certificate     /etc/nginx/certs/storymaker.prd.pem;
+    ssl_certificate_key /etc/nginx/certs/storymaker.prd-key.pem;
+
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    location / {
+        proxy_pass http://host.docker.internal:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+}
+
+# Servidor HTTPS para el proyecto "Narrative Forge" — DEV (Spec-540)
+server {
+    listen 443 ssl http2;
+    server_name storymaker.test;
+
+    ssl_certificate     /etc/nginx/certs/storymaker.test.pem;
+    ssl_certificate_key /etc/nginx/certs/storymaker.test-key.pem;
+
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    location / {
+        proxy_pass http://host.docker.internal:3040;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+}
+
+# Servidor HTTPS para Portainer
+server {
+    listen 443 ssl http2;
+    server_name portainer.test;
+
+    ssl_certificate     /etc/nginx/certs/portainer.test.pem;
+    ssl_certificate_key /etc/nginx/certs/portainer.test-key.pem;
+
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    location / {
+        proxy_pass http://host.docker.internal:9000;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+}
+# Servidor HTTP para el proyecto "confyui"
+server {
+    listen 80;
+    server_name confyui.test;
+
+    location / {
+        proxy_pass http://192.168.0.65:8188;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-Proto http;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_read_timeout 86400s;
+        proxy_send_timeout 86400s;
+    }
+}
+
+# Servidor HTTPS para el proyecto "confyui"
+server {
+    listen 443 ssl http2;
+    server_name confyui.test;
+
+    ssl_certificate     /etc/nginx/certs/confyui.test.pem;
+    ssl_certificate_key /etc/nginx/certs/confyui.test-key.pem;
+
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    location / {
+        proxy_pass http://192.168.0.65:8188;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_read_timeout 86400s;
+        proxy_send_timeout 86400s;
+    }
+}
+
+# ─── audiogen (SDD 120) — API en Docker ─────────────────────────────────
+# proxy_buffering off + timeout largo: el canal SSE de SDD 150 necesita que
+# nginx no acumule los eventos y no corte conexiones abiertas.
+
+# Servidor HTTP para audiogen — PRD (contenedor audiogen-api, :8020)
+server {
+    listen 80;
+    server_name audiogen.prd;
+
+    location / {
+        proxy_pass http://host.docker.internal:8020;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto http;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_buffering off;
+        proxy_read_timeout 3600s;
+    }
+}
+
+# Servidor HTTP para audiogen — DEV (contenedor audiogen-api-dev, :8050)
+server {
+    listen 80;
+    server_name audiogen.test;
+
+    location / {
+        proxy_pass http://host.docker.internal:8050;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto http;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_buffering off;
+        proxy_read_timeout 3600s;
+    }
+}
+
+# Servidor HTTPS para audiogen — PRD (contenedor audiogen-api, :8020)
+server {
+    listen 443 ssl http2;
+    server_name audiogen.prd;
+
+    ssl_certificate     /etc/nginx/certs/audiogen.prd.pem;
+    ssl_certificate_key /etc/nginx/certs/audiogen.prd-key.pem;
+
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    location / {
+        proxy_pass http://host.docker.internal:8020;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_buffering off;
+        proxy_read_timeout 3600s;
+    }
+}
+
+# Servidor HTTPS para audiogen — DEV (contenedor audiogen-api-dev, :8050)
+server {
+    listen 443 ssl http2;
+    server_name audiogen.test;
+
+    ssl_certificate     /etc/nginx/certs/audiogen.test.pem;
+    ssl_certificate_key /etc/nginx/certs/audiogen.test-key.pem;
+
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    location / {
+        proxy_pass http://host.docker.internal:8050;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_buffering off;
+        proxy_read_timeout 3600s;
+    }
+}
+
+# ─── FreeLLMAPI — contenedor freellmapi-freellmapi-1 por proxy_net (:3001) ──
+# El puerto publicado está en 127.0.0.1, así que host.docker.internal no llega.
+# Upstream en variable + resolver de Docker: si el contenedor está apagado, solo
+# esta ruta da 502 y nginx sigue arrancando para los demás sitios.
+# proxy_buffering off + timeout largo: streaming SSE de modelos lentos.
+# client_max_body_size = REQUEST_BODY_LIMIT_MB por defecto del servidor (imágenes en base64).
+
+# Servidor HTTP para FreeLLMAPI
+server {
+    listen 80;
+    server_name freellmapi.test;
+
+    client_max_body_size 25m;
+
+    location / {
+        resolver 127.0.0.11 valid=30s;
+        set $freellmapi_upstream http://freellmapi:3001;
+        proxy_pass $freellmapi_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto http;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_buffering off;
+        proxy_request_buffering off;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+}
+
+# Servidor HTTPS para FreeLLMAPI
+server {
+    listen 443 ssl http2;
+    server_name freellmapi.test;
+
+    ssl_certificate     /etc/nginx/certs/freellmapi.test.pem;
+    ssl_certificate_key /etc/nginx/certs/freellmapi.test-key.pem;
+
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    client_max_body_size 25m;
+
+    location / {
+        resolver 127.0.0.11 valid=30s;
+        set $freellmapi_upstream http://freellmapi:3001;
+        proxy_pass $freellmapi_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_buffering off;
+        proxy_request_buffering off;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+}
